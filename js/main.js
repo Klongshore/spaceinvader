@@ -63,7 +63,7 @@
     for (const s of SCREENS) $('screen-' + s).classList.toggle('hidden', s !== name);
     input.blockDefaults = name === 'none';
     if (name !== 'controls') { input.cancelCapture(); }
-    $('touch').classList.toggle('hidden', !(isTouch && name === 'none'));
+    $('touch').classList.toggle('idle', name !== 'none');
     if (name === 'none') {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       return;
@@ -489,6 +489,10 @@
     requestAnimationFrame(frame);
   }
 
+  if (isTouch) {
+    document.body.classList.add('is-touch');
+    $('touch').classList.remove('hidden');
+  }
   applySettings();
   show('menu');
   requestAnimationFrame(frame);

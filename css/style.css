@@ -257,30 +257,66 @@ table.scores .empty { opacity: 0.6; padding: 1.5em; }
   user-select: text;
 }
 
-/* Touch controls */
+/* Touch controls: a bar of their own, outside the play field */
+body.is-touch { --bar-h: 160px; }
+
+body.is-touch #app {
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+body.is-touch #stage {
+  width: min(100vw, calc((100vh - var(--bar-h)) * 4 / 3));
+  height: min(calc(100vh - var(--bar-h)), calc(100vw * 3 / 4));
+  width: min(100vw, calc((100dvh - var(--bar-h)) * 4 / 3));
+  height: min(calc(100dvh - var(--bar-h)), calc(100vw * 3 / 4));
+}
+
 #touch {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 6%;
-  z-index: 8;
+  flex: none;
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  padding: 0 2%;
-  pointer-events: none;
-}
-#touch .touch-left, #touch .touch-right { display: flex; gap: 0.6em; align-items: flex-end; }
-#touch button {
-  pointer-events: auto;
-  width: 4.2em;
-  height: 4.2em;
-  padding: 0;
-  border-radius: 50%;
-  opacity: 0.45;
-  font-size: clamp(12px, 2.6vmin, 20px);
+  align-items: center;
+  gap: 10px;
+  width: min(100vw, 600px);
+  height: var(--bar-h, 160px);
+  padding: 0 14px;
   touch-action: none;
 }
-#touch button.small { width: 3em; height: 3em; }
-#touch button.fire { width: 5em; height: 5em; }
-#touch button.active { background: var(--accent); color: var(--bg); opacity: 0.75; }
+#touch .touch-left, #touch .touch-mid, #touch .touch-right { display: flex; gap: 10px; align-items: center; justify-content: center; }
+#touch .touch-mid { flex-direction: column; gap: 6px; }
+#touch.idle button { visibility: hidden; }
+#touch button {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  opacity: 0.9;
+  font-size: 22px;
+  touch-action: none;
+}
+#touch button.small { width: 44px; height: 44px; font-size: 16px; }
+#touch button.fire { width: 96px; height: 96px; font-size: 20px; font-weight: bold; }
+#touch button.active { background: var(--accent); color: var(--bg); opacity: 1; }
+
+/* Phones held sideways: not enough height for a bar, so the buttons sit
+   in the empty space to the left and right of the game instead. */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.is-touch { --bar-h: 0px; --left-w: 100px; --right-w: 168px; }
+  body.is-touch #app { flex-direction: row; }
+  body.is-touch #stage {
+    order: 1;
+    width: min(calc(100vw - var(--left-w) - var(--right-w)), calc(100vh * 4 / 3));
+    height: min(100vh, calc((100vw - var(--left-w) - var(--right-w)) * 3 / 4));
+    width: min(calc(100vw - var(--left-w) - var(--right-w)), calc(100dvh * 4 / 3));
+    height: min(100dvh, calc((100vw - var(--left-w) - var(--right-w)) * 3 / 4));
+  }
+  #touch { display: contents; }
+  #touch .touch-left { order: 0; width: var(--left-w); flex-direction: column; }
+  #touch .touch-mid { order: 2; width: 56px; }
+  #touch .touch-right { order: 3; width: calc(var(--right-w) - 56px); }
+  #touch.idle .touch-left button, #touch.idle .touch-mid button, #touch.idle .touch-right button { visibility: hidden; }
+  #touch button { width: 68px; height: 68px; }
+  #touch button.fire { width: 96px; height: 96px; }
+}
