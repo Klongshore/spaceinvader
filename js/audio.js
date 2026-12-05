@@ -164,7 +164,7 @@
       src.stop(t + o.dur + 0.03);
     }
 
-    shoot() { this.tone({ freq: 1100, to: 260, dur: 0.11, type: 'square', vol: 0.09 }); }
+    shoot() { this.tone({ freq: 1100, to: 260, dur: 0.11, type: 'square', vol: 0.072 }); }
     alienShoot() { this.tone({ freq: 340, to: 140, dur: 0.14, type: 'sawtooth', vol: 0.045 }); }
     alienDie() {
       this.noise({ dur: 0.18, freq: 3200, to: 300, vol: 0.22 });
