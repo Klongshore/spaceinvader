@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="description" content="Nebula Siege - an arcade space shooter that runs in your browser.">
+  <title>Nebula Siege</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="stage">
+      <canvas id="game" width="800" height="600" aria-label="Nebula Siege game screen"></canvas>
+      <div id="scanlines" class="hidden" aria-hidden="true"></div>
+
+      <!-- Main menu -->
+      <section id="screen-menu" class="screen">
+        <h1 class="title">NEBULA<br>SIEGE</h1>
+        <p class="subtitle">Hold the line against the Glorp Armada</p>
+        <div class="menu-buttons">
+          <button type="button" data-action="play">Play</button>
+          <button type="button" data-action="options">Options</button>
+          <button type="button" data-action="controls">Controls</button>
+          <button type="button" data-action="scores">High Scores</button>
+          <button type="button" data-action="help">How to Play</button>
+        </div>
+        <p class="hint" id="menu-hint"></p>
+      </section>
+
+      <!-- Options -->
+      <section id="screen-options" class="screen scroll hidden">
+        <h2>Options</h2>
+        <p class="note hidden" id="options-note">Gameplay and mode changes apply when you start a new game. Audio and visual changes apply right away.</p>
+        <div id="options-grid" class="opt-grid"></div>
+        <div class="row-buttons">
+          <button type="button" data-action="reset-options">Reset to defaults</button>
+          <button type="button" data-action="back">Back</button>
+        </div>
+      </section>
+
+      <!-- Controls -->
+      <section id="screen-controls" class="screen scroll hidden">
+        <h2>Controls</h2>
+        <p class="note">Click a key slot, then press the key you want. Press Backspace while choosing to clear a slot.</p>
+        <div id="controls-grid" class="controls-grid"></div>
+        <p class="note">Gamepads work too: stick or d-pad to move, A/B to fire, X smart bomb, Y freeze, Start to pause. In co-op the second gamepad drives Player 2.</p>
+        <div class="row-buttons">
+          <button type="button" data-action="reset-keys">Reset keys</button>
+          <button type="button" data-action="back">Back</button>
+        </div>
+      </section>
+
+      <!-- High scores -->
+      <section id="screen-scores" class="screen scroll hidden">
+        <h2>High Scores</h2>
+        <table class="scores">
+          <thead><tr><th>#</th><th>Name</th><th>Score</th><th>Wave</th><th>Mode</th><th>Date</th></tr></thead>
+          <tbody id="scores-body"></tbody>
+        </table>
+        <div class="row-buttons">
+          <button type="button" data-action="clear-scores" id="clear-scores-btn">Clear scores</button>
+          <button type="button" data-action="back">Back</button>
+        </div>
+      </section>
+
+      <!-- Help -->
+      <section id="screen-help" class="screen scroll hidden">
+        <h2>How to Play</h2>
+        <p class="help-text">The Glorp Armada marches back and forth, dropping lower each time it reaches the edge. Blast every alien before they land. Duck behind the shield bunkers, but remember their shots chew through them as easily as yours do. The fewer aliens remain, the faster they march.</p>
+        <div id="help-aliens" class="help-grid"></div>
+        <h3>Power-ups</h3>
+        <div id="help-powerups" class="help-grid"></div>
+        <h3>Defender abilities</h3>
+        <ul class="help-list" id="help-abilities"></ul>
+        <button type="button" data-action="back">Back</button>
+      </section>
+
+      <!-- Pause -->
+      <section id="screen-pause" class="screen hidden">
+        <h2>Paused</h2>
+        <div class="menu-buttons">
+          <button type="button" data-action="resume">Resume</button>
+          <button type="button" data-action="options">Options</button>
+          <button type="button" data-action="restart">Restart</button>
+          <button type="button" data-action="quit">Quit to menu</button>
+        </div>
+      </section>
+
+      <!-- Game over -->
+      <section id="screen-over" class="screen hidden">
+        <h2 id="over-title">Game Over</h2>
+        <div id="over-stats" class="stats"></div>
+        <form id="name-form" class="hidden" autocomplete="off">
+          <label for="name-input">New high score! Enter your name:</label>
+          <div class="name-row">
+            <input id="name-input" type="text" maxlength="12" spellcheck="false">
+            <button type="submit">Save</button>
+          </div>
+        </form>
+        <div class="menu-buttons">
+          <button type="button" data-action="play">Play again</button>
+          <button type="button" data-action="scores">High Scores</button>
+          <button type="button" data-action="menu">Main menu</button>
+        </div>
+      </section>
+
+      <!-- Touch controls -->
+      <div id="touch" class="hidden">
+        <div class="touch-left">
+          <button type="button" data-touch="left" aria-label="Move left">&#9664;</button>
+          <button type="button" data-touch="right" aria-label="Move right">&#9654;</button>
+        </div>
+        <div class="touch-right">
+          <button type="button" data-touch="freeze" aria-label="Freeze" class="small">&#10052;</button>
+          <button type="button" data-touch="bomb" aria-label="Smart bomb" class="small">&#9733;</button>
+          <button type="button" data-touch="pause" aria-label="Pause" class="small">II</button>
+          <button type="button" data-touch="fire" aria-label="Fire" class="fire">FIRE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
