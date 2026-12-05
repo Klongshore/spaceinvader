@@ -436,6 +436,7 @@
         buildControls();
         break;
       case 'clear-scores': clearScoresClick(btn); break;
+      case 'test-sound': sound.unlock(); sound.powerup(); sound.alienDie(); break;
       case 'resume': resumeGame(); break;
       case 'restart': startGame(); break;
       case 'quit': case 'menu': quitToMenu(); break;
@@ -450,7 +451,14 @@
     }
   });
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseGame(); sound.suspend(); } });
+
+  // Browsers (especially iOS Safari) only allow audio to start inside a real
+  // user gesture, so try to unlock it on every kind of tap, click or key press.
+  const unlockAudio = () => sound.unlock();
+  ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'mousedown', 'click', 'keydown'].forEach(ev => {
+    window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+  });
   window.addEventListener('blur', () => pauseGame());
 
   // Touch buttons

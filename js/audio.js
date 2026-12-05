@@ -4,6 +4,11 @@
  * No audio files: every effect is synthesized at runtime.
  */
 (function (NS) {
+  // Overall loudness. Earlier builds peaked around 2% of full scale, which is
+  // close to inaudible on phone speakers.
+  const MASTER_BOOST = 1.0;
+  const SFX_BOOST = 4.0;
+
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -20,24 +25,100 @@
       this.sfxOn = !!settings.sound;
       this.musicOn = !!settings.music;
       this.volume = settings.volume;
-      if (this.master) this.master.gain.setValueAtTime(this.volume * 0.5, this.ctx.currentTime);
+      if (this.master) this.master.gain.setValueAtTime(this.volume * MASTER_BOOST, this.ctx.currentTime);
     }
 
-    /** Must be called from a user gesture before audio can play. */
+    /**
+     * Must be called from a user gesture before audio can play. It is safe to
+     * call on every tap or key press: it only does work while audio is locked.
+     */
     unlock() {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        try { this.ctx = new AC(); } catch (e) { this.ctx = null; return; }
+        try { this.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) {
+          try { this.ctx = new AC(); } catch (e2) { this.ctx = null; return; }
+        }
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.volume * 0.5;
-        this.master.connect(this.ctx.destination);
+        this.master.gain.value = this.volume * MASTER_BOOST;
+        // A compressor keeps loud moments (explosions) from clipping now that
+        // everything is mixed loud enough for phone speakers.
+        this.limiter = this.ctx.createDynamicsCompressor();
+        this.limiter.threshold.value = -10;
+        this.limiter.knee.value = 6;
+        this.limiter.ratio.value = 12;
+        this.limiter.attack.value = 0.003;
+        this.limiter.release.value = 0.15;
+        this.master.connect(this.limiter);
+        this.limiter.connect(this.ctx.destination);
         const len = Math.floor(this.ctx.sampleRate * 1.0);
         this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const data = this.noiseBuf.getChannelData(0);
         for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // iPhones mute Web Audio when the ring/silent switch is on, unless the
+      // page asks for "playback" audio like a music or video app.
+      if (navigator.audioSession) {
+        try { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ }
+      } else if (SoundEngine.isIOS()) {
+        this.startKeepAlive();
+      }
+      if (this.ctx.state !== 'running') {
+        try {
+          const p = this.ctx.resume();
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) { /* ignore */ }
+      }
+      if (!this.primed) {
+        // Playing a silent buffer inside the gesture fully unlocks older iOS Safari.
+        try {
+          const b = this.ctx.createBuffer(1, 1, 22050);
+          const src = this.ctx.createBufferSource();
+          src.buffer = b;
+          src.connect(this.ctx.destination);
+          src.start(0);
+          this.primed = true;
+        } catch (e) { /* ignore */ }
+      }
+    }
+
+    /** Older iOS: a looping silent <audio> element moves the page into the media category. */
+    startKeepAlive() {
+      if (!this.keepAlive) {
+        const el = document.createElement('audio');
+        el.setAttribute('playsinline', '');
+        el.setAttribute('x-webkit-airplay', 'deny');
+        el.loop = true;
+        el.preload = 'auto';
+        el.src = SoundEngine.silentWavUrl();
+        this.keepAlive = el;
+      }
+      if (this.keepAlive.paused) {
+        const p = this.keepAlive.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    }
+
+    suspend() {
+      if (this.keepAlive && !this.keepAlive.paused) this.keepAlive.pause();
+    }
+
+    static isIOS() {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    static silentWavUrl() {
+      const rate = 8000, n = 4000;
+      const buf = new ArrayBuffer(44 + n);
+      const v = new DataView(buf);
+      const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+      str(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
     }
 
     ok(music) {
@@ -55,7 +136,7 @@
       osc.frequency.setValueAtTime(o.freq, t);
       if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.to), t + o.dur);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t + 0.008);
+      g.gain.exponentialRampToValueAtTime((o.vol || 0.2) * SFX_BOOST, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
       osc.connect(g);
       g.connect(this.master);
@@ -74,7 +155,7 @@
       filter.frequency.setValueAtTime(o.freq || 2000, t);
       if (o.to) filter.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + o.dur);
       const g = c.createGain();
-      g.gain.setValueAtTime(o.vol || 0.3, t);
+      g.gain.setValueAtTime((o.vol || 0.3) * SFX_BOOST, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
       src.connect(filter);
       filter.connect(g);
@@ -119,7 +200,7 @@
       const notes = [110, 130.81, 98, 116.54, 87.31, 103.83];
       const f = notes[this.marchIdx % notes.length];
       this.marchIdx++;
-      this.tone({ freq: f, to: f * 0.92, dur: 0.11, type: 'triangle', vol: 0.32 }, true);
+      this.tone({ freq: f, to: f * 0.92, dur: 0.11, type: 'triangle', vol: 0.22 }, true);
     }
     waveClear() {
       [392, 523, 659, 784, 1047].forEach((f, i) => this.tone({ freq: f, dur: 0.14, type: 'square', vol: 0.08, delay: i * 0.09 }));

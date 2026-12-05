@@ -70,7 +70,7 @@ window.NS = window.NS || {};
     // Audio
     sound: true,
     music: true,
-    volume: 0.6,
+    volume: 0.8,
     // Visuals
     theme: 'classic',
     starfield: true,
