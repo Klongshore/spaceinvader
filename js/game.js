@@ -10,6 +10,7 @@
   const SHIELD_COLS = 22, SHIELD_ROWS = 16, SHIELD_BS = 4;
   const CAMPAIGN_WAVES = 10;
   const BOSS_EVERY = 5;
+  const WING_W = 26; // player sprite drawn at scale 2
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -68,6 +69,7 @@
       this.freezeCd = 0;
       this.powers = {};
       this.stats = { shots: 0, hits: 0, kills: 0, bosses: 0 };
+      this.usedGod = !!this.settings.godMode;
       this.particles = [];
       this.pops = [];
       this.texts = [];
@@ -209,6 +211,7 @@
 
     step(dt) {
       this.time += dt;
+      if (this.settings.godMode) this.usedGod = true;
       for (const k of Object.keys(this.powers)) {
         this.powers[k] -= dt;
         if (this.powers[k] <= 0) delete this.powers[k];
@@ -295,7 +298,8 @@
       const spread = !!this.powers.spread;
       const barrels = p.sprite === 'turret3' ? [-24, 0, 24] : [0];
       const angles = spread ? [-150, 0, 150] : [0];
-      const perVolley = barrels.length * angles.length;
+      const wings = this.powers.wing ? this.wingPositions(p) : [];
+      const perVolley = (barrels.length + wings.length) * angles.length;
       const maxVolleys = this.rules.maxBullets + (rapid ? 2 : 0);
       let mine = 0;
       for (const b of this.pBullets) if (b.owner === p.id) mine++;
@@ -308,10 +312,26 @@
           });
         }
       }
+      for (const wx of wings) {
+        for (const vx of angles) {
+          this.pBullets.push({
+            owner: p.id, x: wx + WING_W / 2 - 1.5, y: p.y - 4, w: 3, h: 12,
+            vx, vy: -600, pierce, hitBoss: false
+          });
+        }
+      }
       p.cooldown = rapid ? 0.11 : 0.28;
       this.stats.shots += perVolley;
       this.sound.shoot();
       return true;
+    }
+
+    /** X positions of the two wingman ships flanking a player. */
+    wingPositions(p) {
+      return [
+        clamp(p.x - WING_W - 12, 4, W - 4 - WING_W),
+        clamp(p.x + p.w + 12, 4, W - 4 - WING_W)
+      ];
     }
 
     updatePlayerBullets(dt) {
@@ -394,7 +414,16 @@
         if (a.y + a.h > maxY) maxY = a.y + a.h;
         if (a.y + a.h >= SHIELD_Y) this.eraseRect(a);
       }
-      if (maxY >= PLAYER_Y) this.endGame('invaded');
+      if (maxY >= PLAYER_Y) {
+        if (this.settings.godMode) {
+          // Testing mode: push the armada back up instead of ending the game.
+          f.y = 64;
+          this.positionAliens();
+          this.addText(W / 2, H / 2, 'INVASION IGNORED (TEST MODE)', '#ffffff');
+        } else {
+          this.endGame('invaded');
+        }
+      }
     }
 
     randomLivePlayer() {
@@ -540,12 +569,17 @@
             if (!p.alive || p.invuln > 0) continue;
             const hb = { x: p.x + 3, y: p.y + 4, w: p.w - 6, h: p.h - 4 };
             if (!overlap(e, hb)) continue;
-            if (p.bubble) {
+            if (this.settings.godMode || this.powers.field) {
+              this.addPop(e.x + e.w / 2, e.y + e.h, this.settings.godMode ? '#ffffff' : NS.POWERUPS.field.color, 22);
+              if (this.powers.field) this.sound.shieldHit();
+            } else if (p.bubble) {
               p.bubble = false;
               this.sound.deflect();
               this.addPop(e.x + e.w / 2, e.y + e.h, this.theme.accent, 26);
             } else {
+              // hitPlayer() clears every enemy shot, so there is nothing left to update.
               this.hitPlayer(p);
+              return;
             }
             dead = true;
             break;
@@ -642,7 +676,8 @@
         this.hooks.onGameOver({
           score: this.score, wave: this.wave, kills: this.stats.kills, bosses: this.stats.bosses,
           accuracy: acc, reason: this.endReason, difficulty: this.rules.difficulty,
-          mode: this.rules.gameMode, coop: this.players.length > 1
+          mode: this.rules.gameMode, coop: this.players.length > 1,
+          testMode: !!this.usedGod
         });
       }
     }
@@ -850,6 +885,30 @@
         if (!p.alive) continue;
         if (p.invuln > 0 && Math.floor(this.time * 12) % 2 === 0) continue;
         c.drawImage(NS.getSprite(p.sprite, 0, this.playerColor(p), 3), Math.round(p.x), Math.round(p.y));
+        if (this.powers.wing) {
+          const wingCol = NS.POWERUPS.wing.color;
+          const blinkOut = this.powers.wing < 2 && Math.floor(this.time * 8) % 2 === 0;
+          if (!blinkOut) {
+            for (const wx of this.wingPositions(p)) c.drawImage(NS.getSprite('player', 0, wingCol, 2), Math.round(wx), Math.round(p.y + 6));
+          }
+        }
+        if (this.powers.field || this.settings.godMode) {
+          const col = this.settings.godMode ? '#ffffff' : NS.POWERUPS.field.color;
+          const fading = !this.settings.godMode && this.powers.field < 1.5 && Math.floor(this.time * 10) % 2 === 0;
+          if (!fading) {
+            c.save();
+            c.strokeStyle = col;
+            c.fillStyle = col;
+            c.lineWidth = 3;
+            c.globalAlpha = 0.18;
+            c.beginPath();
+            c.ellipse(p.x + p.w / 2, p.y + p.h / 2 - 2, p.w / 2 + 16, p.h / 2 + 18, 0, Math.PI, Math.PI * 2);
+            c.fill();
+            c.globalAlpha = 0.7 + 0.3 * Math.sin(this.time * 12);
+            c.stroke();
+            c.restore();
+          }
+        }
         if (p.bubble) {
           c.strokeStyle = NS.POWERUPS.bubble.color;
           c.globalAlpha = 0.55 + 0.3 * Math.sin(this.time * 8);
@@ -1030,6 +1089,15 @@
       c.fillText('HI ' + pad(Math.max(this.hiScore, this.score), 6), W / 2, 8);
       c.textAlign = 'right';
       c.fillText(this.rules.gameMode === 'campaign' ? 'WAVE ' + this.wave + '/' + CAMPAIGN_WAVES : 'WAVE ' + this.wave, W - 12, 8);
+      if (this.settings.godMode) {
+        c.font = 'bold 12px "Courier New", monospace';
+        c.textAlign = 'left';
+        c.fillStyle = '#ffffff';
+        c.fillText('INVULNERABLE (TEST MODE)', 12, 30);
+        c.font = 'bold 18px "Courier New", monospace';
+        c.textAlign = 'right';
+        c.fillStyle = t.text;
+      }
       if (this.settings.showFps) {
         c.font = '12px "Courier New", monospace';
         c.fillText(this.fps + ' FPS', W - 12, 28);

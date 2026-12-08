@@ -59,6 +59,8 @@ All options are saved in your browser.
 
 **Visuals**: 7 color themes, starfield, explosion particles, screen shake, CRT scanlines, FPS counter
 
+**Testing**: Invulnerable mode (shots can't hurt you and an invasion just pushes the aliens back up; scores from these games aren't saved)
+
 ## Power-ups
 
 | Badge | Power-up | Effect |
@@ -69,6 +71,8 @@ All options are saved in your browser.
 | T | Time Warp | Aliens and their shots move at half speed (8 s) |
 | D | Deflector | A bubble that absorbs one hit |
 | N | Nova Bomb | Wipes out enemy shots and the lowest alien row |
+| F | Force Field | Personal energy shield: no shot can touch you (6 s) |
+| W | Wingmen | Two extra defenders fly beside you and fire with you (12 s) |
 | + | Extra Life | One more ship in reserve |
 
 ## Scoring

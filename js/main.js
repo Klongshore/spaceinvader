@@ -385,6 +385,7 @@
       ['Accuracy', result.accuracy + '%'],
       ['Mode', modeLabel(result)]
     ];
+    if (result.testMode) rows.push(['Test mode', 'score not saved']);
     for (const [a, b] of rows) {
       const s1 = document.createElement('span');
       s1.textContent = a;
@@ -394,7 +395,7 @@
       stats.appendChild(s2);
     }
     const form = $('name-form');
-    const qualifies = NS.qualifies(result.score);
+    const qualifies = !result.testMode && NS.qualifies(result.score);
     form.classList.toggle('hidden', !qualifies);
     navStack = [];
     show('over');

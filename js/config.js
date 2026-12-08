@@ -89,6 +89,8 @@ window.NS = window.NS || {};
     shake: true,
     scanlines: false,
     showFps: false,
+    // Testing
+    godMode: false,
     // Controls
     keys: NS.DEFAULT_KEYS
   };
@@ -109,6 +111,8 @@ window.NS = window.NS || {};
     slow:   { label: 'Time Warp',  letter: 'T', color: '#b48cff', dur: 8,  weight: 2, desc: 'Aliens and their shots move at half speed.' },
     bubble: { label: 'Deflector',  letter: 'D', color: '#5cff8a', dur: 0,  weight: 2, desc: 'A bubble that absorbs one hit.' },
     bomb:   { label: 'Nova Bomb',  letter: 'N', color: '#ff8a3d', dur: 0,  weight: 1, desc: 'Wipes out enemy shots and the lowest alien row.' },
+    field:  { label: 'Force Field', letter: 'F', color: '#4dd2ff', dur: 6,  weight: 2, desc: 'A personal energy shield: no shot can touch you for 6 seconds.' },
+    wing:   { label: 'Wingmen',    letter: 'W', color: '#ffe066', dur: 12, weight: 2, desc: 'Two extra defenders fly beside you and fire with you for 12 seconds.' },
     life:   { label: 'Extra Life', letter: '+', color: '#ff4d6d', dur: 0,  weight: 1, desc: 'One more cannon in reserve.' }
   };
 
@@ -169,7 +173,9 @@ window.NS = window.NS || {};
     { key: 'particles', label: 'Explosion particles', type: 'toggle' },
     { key: 'shake', label: 'Screen shake', type: 'toggle' },
     { key: 'scanlines', label: 'CRT scanlines', type: 'toggle' },
-    { key: 'showFps', label: 'Show FPS', type: 'toggle' }
+    { key: 'showFps', label: 'Show FPS', type: 'toggle' },
+    { section: 'Testing' },
+    { key: 'godMode', label: 'Invulnerable (scores not saved)', type: 'toggle' }
   ];
 
   NS.GAMEPLAY_KEYS = ['gameMode', 'twoPlayer', 'difficulty', 'lives', 'startWave', 'rows', 'cols', 'shields', 'turret', 'smartBombs'];
