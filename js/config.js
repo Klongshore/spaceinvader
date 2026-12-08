@@ -8,6 +8,17 @@ window.NS = window.NS || {};
 (function (NS) {
   NS.VERSION = '1.0.0';
 
+  // The title screen picks one of these at random every time it is shown.
+  NS.TITLES = [
+    'Milky Way Marauders',
+    'Cosmic Claim Jumpers',
+    'Constellation Conquistadors',
+    'Pickle People from Planet X',
+    'Lean Green Invading Machines',
+    "Night Sky Ne'er-do-wells",
+    'Middle-Sized Green Men What Want to Take Over the Planet and Drink All Your Beer'
+  ];
+
   NS.STORAGE_KEYS = {
     settings: 'nebulaSiege.settings.v1',
     scores: 'nebulaSiege.scores.v1',

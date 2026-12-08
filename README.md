@@ -1,5 +1,7 @@
 # Nebula Siege
 
+The title screen shows a different name each time it appears: Milky Way Marauders, Cosmic Claim Jumpers, Constellation Conquistadors, Pickle People from Planet X, Lean Green Invading Machines, Night Sky Ne'er-do-wells, or Middle-Sized Green Men What Want to Take Over the Planet and Drink All Your Beer (edit `NS.TITLES` in `js/config.js` to change the list).
+
 An original arcade space shooter in the "descending alien armada" genre. It runs in any modern browser with no build step, no server and no downloads.
 
 ## Play

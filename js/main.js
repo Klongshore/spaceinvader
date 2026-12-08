@@ -58,7 +58,21 @@
 
   // ---------------------------------------------------------------- screens
 
+  let lastTitle = -1;
+  function pickTitle() {
+    let i = Math.floor(Math.random() * NS.TITLES.length);
+    if (NS.TITLES.length > 1 && i === lastTitle) i = (i + 1 + Math.floor(Math.random() * (NS.TITLES.length - 1))) % NS.TITLES.length;
+    lastTitle = i;
+    const title = NS.TITLES[i];
+    const el = $('game-title');
+    el.textContent = title;
+    el.classList.toggle('medium', title.length > 14 && title.length <= 30);
+    el.classList.toggle('long', title.length > 30);
+    document.title = title;
+  }
+
   function show(name) {
+    if (name === 'menu' && currentScreen !== 'menu') pickTitle();
     currentScreen = name;
     for (const s of SCREENS) $('screen-' + s).classList.toggle('hidden', s !== name);
     input.blockDefaults = name === 'none';
@@ -502,6 +516,7 @@
     $('touch').classList.remove('hidden');
   }
   applySettings();
+  pickTitle();
   show('menu');
   requestAnimationFrame(frame);
 
