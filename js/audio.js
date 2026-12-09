@@ -208,6 +208,11 @@
     gameOver() {
       [440, 370, 311, 220].forEach((f, i) => this.tone({ freq: f, to: f * 0.97, dur: 0.32, type: 'triangle', vol: 0.2, delay: 0.4 + i * 0.3 }));
     }
+    bombDrop() { this.tone({ freq: 500, to: 160, dur: 0.35, type: 'triangle', vol: 0.07 }); }
+    megaBoom() {
+      this.noise({ dur: 0.7, freq: 1400, to: 60, vol: 0.4 });
+      this.tone({ freq: 140, to: 35, dur: 0.6, type: 'sine', vol: 0.25 });
+    }
     freeze() {
       this.tone({ freq: 1800, to: 200, dur: 0.6, type: 'sine', vol: 0.18 });
       [2093, 2637, 3136].forEach((f, i) => this.tone({ freq: f, dur: 0.25, type: 'triangle', vol: 0.05, delay: 0.05 + i * 0.07 }));

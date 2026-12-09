@@ -360,6 +360,7 @@
       'Triple turret: switch the Defender cannon in Options to fire three parallel shots.',
       'Moving shields: make the bunkers slide side to side in Options.',
       'Co-op: turn on two-player mode in Options. Player 2 uses ' + k('left2') + ' ' + k('right2') + ' and ' + k('fire2') + ', or a second gamepad. You share the ship reserve.',
+      'Mothership bombs: the Overseer sometimes drops slow, blinking bombs that blast a wide area when they land. Shoot one to set it off early.',
       'Campaign mode ends in victory after wave 10. Endless mode keeps going as long as you survive.'
     ];
     for (const l of lines) {

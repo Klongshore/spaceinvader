@@ -11,6 +11,7 @@
   const CAMPAIGN_WAVES = 10;
   const BOSS_EVERY = 5;
   const WING_W = 26; // player sprite drawn at scale 2
+  const BOMB_RADIUS = 46;
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -32,6 +33,7 @@
       for (let i = 0; i < 140; i++) this.stars.push({ x: Math.random() * W, y: Math.random() * H, z: rand(0.15, 1) });
       this.particles = [];
       this.pops = [];
+      this.blasts = [];
       this.texts = [];
       this.players = [];
       this.aliens = [];
@@ -72,6 +74,8 @@
       this.usedGod = !!this.settings.godMode;
       this.particles = [];
       this.pops = [];
+      this.blasts = [];
+      this.revealT = 0;
       this.texts = [];
       this.shakeMag = 0;
       this.flashT = 0;
@@ -367,6 +371,11 @@
             const e = this.eBullets[j];
             if (overlap(b, e)) {
               this.eBullets.splice(j, 1);
+              if (e.kind === 'mega') {
+                this.explodeBomb(e.x + e.w / 2, e.y + e.h / 2);
+                dead = true;
+                break;
+              }
               this.addPop(e.x + e.w / 2, e.y + e.h / 2, this.theme.eBullet, 10);
               this.sound.bulletClash();
               dead = !b.pierce;
@@ -406,6 +415,7 @@
       }
       f.frame ^= 1;
       this.sound.march();
+      if (this.rules.alienVisibility === 'flicker') this.revealT = Math.max(this.revealT, 0.1);
       this.positionAliens();
 
       let maxY = -Infinity;
@@ -460,7 +470,12 @@
     spawnEnemyBullet(x, y, vx, kind) {
       const sp = this.diff.enemyBulletSpeed * (1 + 0.03 * Math.min(this.wave - 1, 15)) * rand(0.85, 1.15);
       const size = kind === 'orb' ? 8 : 4;
-      this.eBullets.push({ x: x - size / 2, y, w: size, h: kind === 'orb' ? 8 : 12, vx, vy: kind === 'orb' ? sp * 0.75 : sp, kind, t: 0 });
+      const zig = kind !== 'orb' && !!this.rules.zigzagBombs;
+      if (zig) kind = 'zig';
+      this.eBullets.push({
+        x: x - size / 2, y, w: size, h: kind === 'orb' ? 8 : 12, vx, vy: kind === 'orb' ? sp * 0.75 : sp, kind, t: 0,
+        zig, baseX: x - size / 2, phase: Math.random() * Math.PI * 2
+      });
       this.sound.alienShoot();
     }
 
@@ -472,12 +487,21 @@
         if (this.ufoTimer <= 0 && this.aliveCount >= 4) {
           const dir = Math.random() < 0.5 ? 1 : -1;
           const sz = NS.spriteSize('ufo', 3);
-          this.ufo = { x: dir > 0 ? -sz.w : W, y: 36, w: sz.w, h: sz.h, dir, speed: 110 + Math.min(this.wave, 10) * 6, tick: 0, frame: 0 };
+          this.ufo = { x: dir > 0 ? -sz.w : W, y: 36, w: sz.w, h: sz.h, dir, speed: 110 + Math.min(this.wave, 10) * 6, tick: 0, frame: 0, bombT: rand(0.6, 1.6) };
         }
         return;
       }
       const u = this.ufo;
       u.x += u.dir * u.speed * dt * slow;
+      if (this.rules.ufoBombs) {
+        u.bombT -= dt * slow;
+        if (u.bombT <= 0 && u.x > 20 && u.x + u.w < W - 20) {
+          u.bombT = rand(1.1, 2.4);
+          const vy = 105 * Math.sqrt(this.diff.enemyBulletSpeed / 240);
+          this.eBullets.push({ x: u.x + u.w / 2 - 6, y: u.y + u.h, w: 12, h: 12, vx: 0, vy, kind: 'mega', t: 0 });
+          this.sound.bombDrop();
+        }
+      }
       u.tick -= dt;
       if (u.tick <= 0) { u.tick = 0.16; u.frame ^= 1; this.sound.ufoTick(); }
       if ((u.dir > 0 && u.x > W + 10) || (u.dir < 0 && u.x + u.w < -10)) {
@@ -552,23 +576,38 @@
         const e = this.eBullets[i];
         const prevBottom = e.y + e.h;
         if (!frozen) {
-          e.x += e.vx * dt * slow;
-          e.y += e.vy * dt * slow;
           e.t += dt;
+          if (e.zig) {
+            e.baseX += e.vx * dt * slow;
+            e.x = e.baseX + Math.sin(e.t * 7 + e.phase) * 16;
+          } else {
+            e.x += e.vx * dt * slow;
+          }
+          e.y += e.vy * dt * slow;
         }
+        const mega = e.kind === 'mega';
         let dead = false;
         if (e.y + e.h >= GROUND_Y) {
           dead = true;
-          this.addPop(e.x + e.w / 2, GROUND_Y - 2, this.theme.eBullet, 8);
-        } else if (e.x < -10 || e.x > W + 10) {
+          if (mega) { if (this.explodeBomb(e.x + e.w / 2, GROUND_Y - 4)) return; }
+          else this.addPop(e.x + e.w / 2, GROUND_Y - 2, this.theme.eBullet, 8);
+        } else if (e.x < -30 || e.x > W + 30) {
           dead = true;
-        } else if (!frozen && this.shieldLine(e.x + e.w / 2, prevBottom, e.y + e.h)) {
+        } else if (!frozen && this.shieldLine(e.x + e.w / 2, prevBottom, e.y + e.h, mega)) {
           dead = true;
+          if (mega && this.explodeBomb(e.x + e.w / 2, e.y + e.h)) return;
         } else {
           for (const p of this.players) {
             if (!p.alive || p.invuln > 0) continue;
             const hb = { x: p.x + 3, y: p.y + 4, w: p.w - 6, h: p.h - 4 };
             if (!overlap(e, hb)) continue;
+            dead = true;
+            if (mega) {
+              this.eBullets.splice(i, 1);
+              if (this.explodeBomb(e.x + e.w / 2, e.y + e.h)) return;
+              dead = false; // already removed
+              break;
+            }
             if (this.settings.godMode || this.powers.field) {
               this.addPop(e.x + e.w / 2, e.y + e.h, this.settings.godMode ? '#ffffff' : NS.POWERUPS.field.color, 22);
               if (this.powers.field) this.sound.shieldHit();
@@ -581,12 +620,49 @@
               this.hitPlayer(p);
               return;
             }
-            dead = true;
             break;
           }
         }
         if (dead) this.eBullets.splice(i, 1);
       }
+    }
+
+    /**
+     * Mothership bomb blast: wrecks shields and hurts any defender inside the
+     * radius. Returns true if a defender died (which clears all enemy shots).
+     */
+    explodeBomb(x, y) {
+      const R = BOMB_RADIUS;
+      this.explode(x, y, '#ff8a3d', 50, 240);
+      this.explode(x, y, '#ffe066', 25, 160);
+      this.addPop(x, y, '#ff8a3d', R);
+      this.addPop(x, y, '#ffe066', R * 0.6);
+      this.blasts.push({ x, y, r: R, life: 0.35, max: 0.35 });
+      this.shake(8);
+      this.sound.megaBoom();
+      for (const sh of this.shields) this.carveRadius(sh, x, y, R * 0.8);
+      for (const p of this.players) {
+        if (!p.alive || p.invuln > 0) continue;
+        const cx = clamp(x, p.x, p.x + p.w), cy = clamp(y, p.y, p.y + p.h);
+        if (Math.hypot(cx - x, cy - y) > R) continue;
+        if (this.settings.godMode || this.powers.field) continue;
+        if (p.bubble) { p.bubble = false; this.sound.deflect(); continue; }
+        this.hitPlayer(p);
+        return true;
+      }
+      return false;
+    }
+
+    carveRadius(sh, x, y, r) {
+      if (x + r < sh.x || x - r > sh.x + sh.w || y + r < sh.y || y - r > sh.y + sh.h) return;
+      for (let row = 0; row < SHIELD_ROWS; row++) {
+        for (let col = 0; col < SHIELD_COLS; col++) {
+          const cx = sh.x + col * SHIELD_BS + SHIELD_BS / 2, cy = sh.y + row * SHIELD_BS + SHIELD_BS / 2;
+          const d = Math.hypot(cx - x, cy - y);
+          if (d < r * 0.75 || (d < r && Math.random() < 0.6)) sh.cells[row * SHIELD_COLS + col] = 0;
+        }
+      }
+      sh.dirty = true;
     }
 
     hitPlayer(p) {
@@ -606,6 +682,7 @@
 
     killAlien(a, noDrop) {
       a.alive = false;
+      this.revealT = 0.4;
       this.aliveCount--;
       const info = NS.ALIENS[a.type];
       this.addScore(info.points);
@@ -756,7 +833,7 @@
 
     // ------------------------------------------------------------------ shields
 
-    shieldLine(x, y0, y1) {
+    shieldLine(x, y0, y1, noCarve) {
       if (!this.shields.length) return false;
       const n = Math.max(1, Math.ceil(Math.abs(y1 - y0) / 2));
       for (let i = 0; i <= n; i++) {
@@ -766,6 +843,7 @@
           const cx = Math.floor((x - sh.x) / SHIELD_BS);
           const cy = Math.floor((y - sh.y) / SHIELD_BS);
           if (sh.cells[cy * SHIELD_COLS + cx]) {
+            if (noCarve) return true;
             this.carve(sh, cx, cy);
             this.sound.shieldHit();
             return true;
@@ -844,6 +922,11 @@
       this.shakeMag = Math.max(0, this.shakeMag - dt * 30);
       this.flashT = Math.max(0, this.flashT - dt);
       if (this.boss) this.boss.flash = Math.max(0, this.boss.flash - dt);
+      for (let i = this.blasts.length - 1; i >= 0; i--) {
+        this.blasts[i].life -= dt;
+        if (this.blasts[i].life <= 0) this.blasts.splice(i, 1);
+      }
+      this.revealT = Math.max(0, (this.revealT || 0) - dt);
     }
 
     // ------------------------------------------------------------------ render
@@ -871,10 +954,16 @@
       for (const sh of this.shields) this.drawShield(c, sh);
 
       const frozen = this.freezeT > 0;
-      for (const a of this.aliens) {
-        if (!a.alive) continue;
-        const col = frozen ? '#bfefff' : t.aliens[NS.ALIENS[a.type].colorIdx];
-        c.drawImage(NS.getSprite(a.type, this.formation.frame, col, 3), Math.round(a.x), Math.round(a.y));
+      const hidden = this.rules.alienVisibility && this.rules.alienVisibility !== 'normal';
+      const alienAlpha = hidden ? clamp(this.revealT / 0.15, 0, 1) : 1;
+      if (alienAlpha > 0) {
+        c.globalAlpha = alienAlpha;
+        for (const a of this.aliens) {
+          if (!a.alive) continue;
+          const col = frozen ? '#bfefff' : t.aliens[NS.ALIENS[a.type].colorIdx];
+          c.drawImage(NS.getSprite(a.type, this.formation.frame, col, 3), Math.round(a.x), Math.round(a.y));
+        }
+        c.globalAlpha = 1;
       }
       if (this.boss) this.drawBoss(c, frozen);
       if (this.ufo) c.drawImage(NS.getSprite('ufo', this.ufo.frame, frozen ? '#bfefff' : t.ufo, 3), Math.round(this.ufo.x), Math.round(this.ufo.y));
@@ -925,6 +1014,15 @@
         c.fillRect(Math.round(b.x), Math.round(b.y), b.w, b.h);
       }
       for (const e of this.eBullets) this.drawEnemyBullet(c, e);
+      for (const bl of this.blasts) {
+        const k = 1 - bl.life / bl.max;
+        c.globalAlpha = 0.5 * (1 - k);
+        c.fillStyle = '#ffb347';
+        c.beginPath();
+        c.arc(bl.x, bl.y, bl.r * (0.4 + 0.6 * k), 0, Math.PI * 2);
+        c.fill();
+      }
+      c.globalAlpha = 1;
 
       for (const p of this.particles) {
         c.globalAlpha = Math.max(0, p.life / p.max);
@@ -1056,6 +1154,21 @@
 
     drawEnemyBullet(c, e) {
       const t = this.theme;
+      if (e.kind === 'mega') {
+        const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+        const blink = Math.floor(e.t * 8) % 2 === 0;
+        c.fillStyle = blink ? '#ff8a3d' : '#ffe066';
+        c.beginPath();
+        c.arc(cx, cy, 6, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(cx, cy - 6);
+        c.lineTo(cx + Math.sin(e.t * 30) * 2, cy - 11);
+        c.stroke();
+        return;
+      }
       if (e.kind === 'orb') {
         c.fillStyle = t.accent2;
         c.beginPath();

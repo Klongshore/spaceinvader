@@ -49,6 +49,9 @@ All options are saved in your browser.
 - Overseer mothership on or off
 - Power-ups on or off, with rare, normal or frequent drops
 - Boss waves (the Hive Queen shows up every 5th wave)
+- Alien visibility: visible, flickering (glimpsed on each march step) or invisible (the armada flashes into view only when you hit one)
+- Zigzag alien bombs
+- Mothership area bombs: the Overseer drops slow bombs that blast shields and defenders in a wide radius when they land (shoot them to detonate early)
 
 **Defender abilities**
 - Stasis freeze: on or off, freeze length (1 to 8 s) and recharge time (5 to 60 s)
