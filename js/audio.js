@@ -208,6 +208,15 @@
     gameOver() {
       [440, 370, 311, 220].forEach((f, i) => this.tone({ freq: f, to: f * 0.97, dur: 0.32, type: 'triangle', vol: 0.2, delay: 0.4 + i * 0.3 }));
     }
+    droneShot() { this.tone({ freq: 1600, to: 700, dur: 0.06, type: 'square', vol: 0.035 }); }
+    comboUp(mult) {
+      const base = 520 * Math.pow(1.12, mult);
+      [1, 1.25, 1.5].forEach((k, i) => this.tone({ freq: base * k, dur: 0.07, type: 'square', vol: 0.06, delay: i * 0.05 }));
+    }
+    mutate() {
+      this.tone({ freq: 180, to: 520, dur: 0.25, type: 'sawtooth', vol: 0.06 });
+      this.tone({ freq: 190, to: 540, dur: 0.25, type: 'sawtooth', vol: 0.06, delay: 0.02 });
+    }
     bombDrop() { this.tone({ freq: 500, to: 160, dur: 0.35, type: 'triangle', vol: 0.07 }); }
     megaBoom() {
       this.noise({ dur: 0.7, freq: 1400, to: 60, vol: 0.4 });

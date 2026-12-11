@@ -70,7 +70,8 @@
       this.freezeT = 0;
       this.freezeCd = 0;
       this.powers = {};
-      this.stats = { shots: 0, hits: 0, kills: 0, bosses: 0 };
+      this.stats = { shots: 0, hits: 0, kills: 0, bosses: 0, bestCombo: 0 };
+      this.combo = { chain: 0, mult: 1 };
       this.usedGod = !!this.settings.godMode;
       this.particles = [];
       this.pops = [];
@@ -83,7 +84,10 @@
       this.shieldClock = 0;
       this.players = [this.makePlayer(0)];
       if (r.twoPlayer) this.players.push(this.makePlayer(1));
-      for (const p of this.players) p.x = this.spawnX(p);
+      for (const p of this.players) {
+        p.x = this.spawnX(p);
+        if (r.drone) p.drone = { x: p.x + p.w / 2, y: p.y - 34, cd: 1 };
+      }
       this.shields = [];
       this.buildShields();
       this.state = 'playing';
@@ -120,7 +124,7 @@
       this.aliens = [];
       for (let rr = 0; rr < rows; rr++) {
         for (let c = 0; c < cols; c++) {
-          this.aliens.push({ r: rr, c, type: boss ? 'grunt' : this.rowType(rr, rows), alive: true, x: 0, y: 0, w: ALIEN_W, h: ALIEN_H });
+          this.aliens.push({ r: rr, c, type: boss ? 'grunt' : this.rowType(rr, rows), alive: true, x: 0, y: 0, w: ALIEN_W, h: ALIEN_H, hp: 1, bonus: 0, flash: 0 });
         }
       }
       const gridW = (cols - 1) * CELL_W + ALIEN_W;
@@ -128,6 +132,8 @@
       y0 = Math.max(64, y0);
       this.formation = { x: (W - gridW) / 2, y: y0, dir: 1, timer: 0, frame: 0 };
       this.totalAliens = this.aliens.length;
+      this.waveRows = rows;
+      this.mutateT = rand(6, 9);
       this.aliveCount = this.aliens.length;
       this.positionAliens();
       this.boss = boss ? this.makeBoss() : null;
@@ -226,7 +232,10 @@
       if (this.input.actionPressed('bomb')) this.useSmartBomb();
 
       this.updateShields(dt);
-      for (const p of this.players) this.updatePlayer(p, dt);
+      for (const p of this.players) {
+        this.updatePlayer(p, dt);
+        if (p.alive) this.updateDrone(p, dt);
+      }
       this.updatePlayerBullets(dt);
 
       const frozen = this.freezeT > 0;
@@ -239,6 +248,7 @@
           this.updateEnemyFire(dt);
           this.updateUfo(dt);
           this.updateBoss(dt);
+          this.updateMutations(dt);
         }
         if (this.phase === 'fight' && this.aliveCount === 0 && !this.boss) this.onWaveCleared();
       } else if (this.phase === 'cleared') {
@@ -289,6 +299,7 @@
 
     revive(p) {
       p.alive = true;
+      if (p.drone) { p.drone.x = this.spawnX(p) + p.w / 2; p.drone.cd = 1; }
       p.invuln = 2;
       p.x = this.spawnX(p);
       p.bubble = false;
@@ -306,13 +317,14 @@
       const perVolley = (barrels.length + wings.length) * angles.length;
       const maxVolleys = this.rules.maxBullets + (rapid ? 2 : 0);
       let mine = 0;
-      for (const b of this.pBullets) if (b.owner === p.id) mine++;
+      for (const b of this.pBullets) if (b.owner === p.id && !b.drone) mine++;
       if (mine > (maxVolleys - 1) * perVolley) return false;
+      const volley = { left: perVolley, hit: false };
       for (const bx of barrels) {
         for (const vx of angles) {
           this.pBullets.push({
             owner: p.id, x: p.x + p.w / 2 + bx - 1.5, y: p.y - 10, w: 3, h: 12,
-            vx, vy: -600, pierce, hitBoss: false
+            vx, vy: -600, pierce, hitBoss: false, volley
           });
         }
       }
@@ -320,7 +332,7 @@
         for (const vx of angles) {
           this.pBullets.push({
             owner: p.id, x: wx + WING_W / 2 - 1.5, y: p.y - 4, w: 3, h: 12,
-            vx, vy: -600, pierce, hitBoss: false
+            vx, vy: -600, pierce, hitBoss: false, volley
           });
         }
       }
@@ -344,32 +356,43 @@
         const prevY = b.y;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+        const scored = () => { if (b.volley) b.volley.hit = true; if (!b.drone) this.stats.hits++; };
         let dead = b.y + b.h < 0 || b.x < -10 || b.x > W + 10;
         if (!dead && this.ufo && overlap(b, this.ufo)) {
+          scored();
           this.hitUfo();
-          this.stats.hits++;
           dead = !b.pierce;
         }
         if (!dead && this.boss && !b.hitBoss && overlap(b, this.boss)) {
           b.hitBoss = true;
-          this.stats.hits++;
+          scored();
           this.damageBoss(1, b.x, b.y);
           dead = !b.pierce;
         }
         if (!dead) {
           for (const a of this.aliens) {
-            if (a.alive && overlap(b, a)) {
-              this.killAlien(a, false);
-              this.stats.hits++;
-              if (!b.pierce) { dead = true; break; }
+            if (!a.alive || !overlap(b, a)) continue;
+            scored();
+            if (a.hp > 1) {
+              // Armored mutant: the shell absorbs the shot.
+              a.hp--;
+              a.flash = 0.12;
+              this.explode(b.x, a.y + a.h, '#ffffff', 6, 90);
+              this.sound.shieldHit();
+              dead = true;
+              break;
             }
+            this.killAlien(a, false);
+            if (!b.pierce) { dead = true; break; }
           }
         }
-        if (!dead && this.shieldLine(b.x + b.w / 2, prevY, b.y)) dead = true;
+        // Drone shots fly over your own bunkers.
+        if (!dead && !b.drone && this.shieldLine(b.x + b.w / 2, prevY, b.y)) dead = true;
         if (!dead) {
           for (let j = this.eBullets.length - 1; j >= 0; j--) {
             const e = this.eBullets[j];
             if (overlap(b, e)) {
+              if (b.volley) b.volley.hit = true;
               this.eBullets.splice(j, 1);
               if (e.kind === 'mega') {
                 this.explodeBomb(e.x + e.w / 2, e.y + e.h / 2);
@@ -383,7 +406,103 @@
             }
           }
         }
-        if (dead) this.pBullets.splice(i, 1);
+        if (dead) {
+          // pBullets may have been cleared by a wave ending; only splice if b is still here.
+          if (this.pBullets[i] === b) this.pBullets.splice(i, 1);
+          if (b.volley && --b.volley.left === 0 && !b.volley.hit) this.comboMiss();
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------ combo
+
+    comboKill() {
+      if (!this.rules.combo) return;
+      const c = this.combo;
+      c.chain++;
+      if (c.chain > this.stats.bestCombo) this.stats.bestCombo = c.chain;
+      const mult = Math.min(5, 1 + Math.floor(c.chain / 5));
+      if (mult > c.mult) {
+        c.mult = mult;
+        this.addText(W / 2, H * 0.6, 'COMBO x' + mult + '!', NS.COMBO_COLORS[mult]);
+        this.sound.comboUp(mult);
+      }
+    }
+
+    comboMiss() {
+      if (!this.rules.combo) return;
+      const c = this.combo;
+      if (c.chain >= 5) this.addText(W / 2, H * 0.6, 'COMBO LOST', '#ff4d6d');
+      c.chain = 0;
+      c.mult = 1;
+    }
+
+    // ------------------------------------------------------------------ mutations
+
+    updateMutations(dt) {
+      if (!this.rules.mutations || this.aliveCount === 0) return;
+      this.mutateT -= dt * (this.powers.slow ? 0.5 : 1);
+      if (this.mutateT > 0) return;
+      this.mutateT = rand(6, 10) / Math.sqrt(this.diff.fireRate);
+      const alive = this.aliens.filter(a => a.alive);
+      const a = alive[Math.floor(Math.random() * alive.length)];
+      const slot = (r, c) => this.aliens.find(x => x.r === r && x.c === c);
+      const free = [[a.r, a.c - 1], [a.r, a.c + 1], [a.r + 1, a.c], [a.r - 1, a.c]]
+        .filter(([r, c]) => r >= 0 && c >= 0 && c < this.rules.cols && r < this.waveRows)
+        .map(([r, c]) => slot(r, c))
+        .filter(x => x && !x.alive);
+      const cx = a.x + a.w / 2, cy = a.y + a.h / 2;
+      if (free.length && (Math.random() < 0.5 || a.hp >= 3)) {
+        const twin = free[Math.floor(Math.random() * free.length)];
+        twin.alive = true;
+        twin.type = a.type;
+        twin.hp = a.hp;
+        twin.bonus = a.bonus;
+        twin.flash = 0.3;
+        a.flash = 0.3;
+        this.aliveCount++;
+        this.positionAliens();
+        this.addPop(twin.x + twin.w / 2, twin.y + twin.h / 2, '#c56bff', 20);
+        this.addText(cx, cy - 16, 'SPLIT!', '#c56bff');
+      } else if (a.hp < 3) {
+        a.hp++;
+        a.bonus += 10;
+        a.flash = 0.3;
+        this.addPop(cx, cy, '#ffffff', 20);
+        this.addText(cx, cy - 16, 'ARMORED!', '#ffffff');
+      } else {
+        return;
+      }
+      this.sound.mutate();
+    }
+
+    // ------------------------------------------------------------------ drone
+
+    updateDrone(p, dt) {
+      const d = p.drone;
+      if (!d) return;
+      const pcx = p.x + p.w / 2;
+      let tx = pcx - 44, target = false;
+      if (this.boss && Math.abs(this.boss.x + this.boss.w / 2 - pcx) < 200) {
+        tx = this.boss.x + this.boss.w / 2;
+        target = true;
+      } else {
+        let best = null, bestD = 170;
+        for (const a of this.aliens) {
+          if (!a.alive) continue;
+          const dd = Math.abs(a.x + a.w / 2 - pcx);
+          if (dd < bestD) { bestD = dd; best = a; }
+        }
+        if (best) { tx = best.x + best.w / 2; target = true; }
+      }
+      tx = clamp(tx, 12, W - 12);
+      d.x += (tx - d.x) * Math.min(1, dt * 5);
+      d.y = p.y - 36 + Math.sin(this.time * 4) * 3;
+      d.cd -= dt;
+      if (target && d.cd <= 0 && Math.abs(d.x - tx) < 8 && (this.phase === 'fight' || this.phase === 'intro')) {
+        this.pBullets.push({ owner: p.id, drone: true, x: d.x - 1.5, y: d.y - 8, w: 3, h: 10, vx: 0, vy: -520, pierce: false, hitBoss: false });
+        d.cd = 0.85;
+        this.sound.droneShot();
       }
     }
 
@@ -512,7 +631,8 @@
 
     hitUfo() {
       const u = this.ufo;
-      const pts = this.addScore([50, 100, 150, 200, 300][Math.floor(Math.random() * 5)]);
+      const pts = this.addScore([50, 100, 150, 200, 300][Math.floor(Math.random() * 5)], true);
+      this.comboKill();
       const cx = u.x + u.w / 2, cy = u.y + u.h / 2;
       this.explode(cx, cy, this.theme.ufo, 40, 220);
       this.addPop(cx, cy, this.theme.ufo, 30);
@@ -555,7 +675,8 @@
     killBoss() {
       const b = this.boss;
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const pts = this.addScore(1000 * Math.ceil(this.wave / BOSS_EVERY));
+      const pts = this.addScore(1000 * Math.ceil(this.wave / BOSS_EVERY), true);
+      this.comboKill();
       for (let i = 0; i < 5; i++) {
         this.explode(cx + rand(-40, 40), cy + rand(-20, 20), this.theme.aliens[i % 3], 40, 260);
       }
@@ -675,6 +796,7 @@
       this.sound.playerDie();
       this.eBullets = [];
       this.powers = {};
+      this.comboMiss();
       if (this.lives <= 0 && this.players.every(q => !q.alive)) this.endGame('destroyed');
     }
 
@@ -685,7 +807,8 @@
       this.revealT = 0.4;
       this.aliveCount--;
       const info = NS.ALIENS[a.type];
-      this.addScore(info.points);
+      this.addScore(info.points + (a.bonus || 0), true);
+      this.comboKill();
       const col = this.theme.aliens[info.colorIdx];
       const cx = a.x + a.w / 2, cy = a.y + a.h / 2;
       this.explode(cx, cy, col, 18, 160);
@@ -695,8 +818,9 @@
       if (!noDrop) this.maybeDrop(cx, cy, false);
     }
 
-    addScore(pts) {
-      const v = Math.max(1, Math.round(pts * this.diff.scoreMult));
+    addScore(pts, combo) {
+      const mult = combo && this.rules.combo ? this.combo.mult : 1;
+      const v = Math.max(1, Math.round(pts * this.diff.scoreMult * mult));
       this.score += v;
       while (this.score >= this.nextBonus) {
         this.lives = Math.min(9, this.lives + 1);
@@ -754,7 +878,7 @@
           score: this.score, wave: this.wave, kills: this.stats.kills, bosses: this.stats.bosses,
           accuracy: acc, reason: this.endReason, difficulty: this.rules.difficulty,
           mode: this.rules.gameMode, coop: this.players.length > 1,
-          testMode: !!this.usedGod
+          testMode: !!this.usedGod, bestCombo: this.stats.bestCombo
         });
       }
     }
@@ -927,6 +1051,7 @@
         if (this.blasts[i].life <= 0) this.blasts.splice(i, 1);
       }
       this.revealT = Math.max(0, (this.revealT || 0) - dt);
+      for (const a of this.aliens) if (a.flash > 0) a.flash -= dt;
     }
 
     // ------------------------------------------------------------------ render
@@ -960,8 +1085,9 @@
         c.globalAlpha = alienAlpha;
         for (const a of this.aliens) {
           if (!a.alive) continue;
-          const col = frozen ? '#bfefff' : t.aliens[NS.ALIENS[a.type].colorIdx];
+          const col = a.flash > 0 ? '#ffffff' : (frozen ? '#bfefff' : t.aliens[NS.ALIENS[a.type].colorIdx]);
           c.drawImage(NS.getSprite(a.type, this.formation.frame, col, 3), Math.round(a.x), Math.round(a.y));
+          if (a.hp > 1) this.drawArmor(c, a);
         }
         c.globalAlpha = 1;
       }
@@ -974,6 +1100,10 @@
         if (!p.alive) continue;
         if (p.invuln > 0 && Math.floor(this.time * 12) % 2 === 0) continue;
         c.drawImage(NS.getSprite(p.sprite, 0, this.playerColor(p), 3), Math.round(p.x), Math.round(p.y));
+        if (p.drone) {
+          const ds = NS.spriteSize('drone', 3);
+          c.drawImage(NS.getSprite('drone', Math.floor(this.time * 6) % 2, NS.DRONE_COLOR, 3), Math.round(p.drone.x - ds.w / 2), Math.round(p.drone.y));
+        }
         if (this.powers.wing) {
           const wingCol = NS.POWERUPS.wing.color;
           const blinkOut = this.powers.wing < 2 && Math.floor(this.time * 8) % 2 === 0;
@@ -1010,7 +1140,7 @@
       }
 
       for (const b of this.pBullets) {
-        c.fillStyle = b.pierce ? NS.POWERUPS.pierce.color : t.pBullet;
+        c.fillStyle = b.drone ? NS.DRONE_COLOR : (b.pierce ? NS.POWERUPS.pierce.color : t.pBullet);
         c.fillRect(Math.round(b.x), Math.round(b.y), b.w, b.h);
       }
       for (const e of this.eBullets) this.drawEnemyBullet(c, e);
@@ -1069,6 +1199,18 @@
       }
       this.drawHud(c);
       this.drawBanner(c);
+    }
+
+    drawArmor(c, a) {
+      c.strokeStyle = a.hp > 2 ? '#ffd23d' : '#ffffff';
+      c.lineWidth = 2;
+      const x = Math.round(a.x) - 3, y = Math.round(a.y) - 3, w = a.w + 6, h = a.h + 6, k = 7;
+      c.beginPath();
+      c.moveTo(x, y + k); c.lineTo(x, y); c.lineTo(x + k, y);
+      c.moveTo(x + w - k, y); c.lineTo(x + w, y); c.lineTo(x + w, y + k);
+      c.moveTo(x, y + h - k); c.lineTo(x, y + h); c.lineTo(x + k, y + h);
+      c.moveTo(x + w - k, y + h); c.lineTo(x + w, y + h); c.lineTo(x + w, y + h - k);
+      c.stroke();
     }
 
     drawStars(c) {
@@ -1207,11 +1349,17 @@
       c.fillText('HI ' + pad(Math.max(this.hiScore, this.score), 6), W / 2, 8);
       c.textAlign = 'right';
       c.fillText(this.rules.gameMode === 'campaign' ? 'WAVE ' + this.wave + '/' + CAMPAIGN_WAVES : 'WAVE ' + this.wave, W - 12, 8);
+      if (this.rules.combo && this.combo.chain > 0) {
+        c.font = 'bold 14px "Courier New", monospace';
+        c.textAlign = 'left';
+        c.fillStyle = NS.COMBO_COLORS[this.combo.mult];
+        c.fillText('COMBO x' + this.combo.mult + '  (' + this.combo.chain + ' in a row)', 12, 30);
+      }
       if (this.settings.godMode) {
         c.font = 'bold 12px "Courier New", monospace';
         c.textAlign = 'left';
         c.fillStyle = '#ffffff';
-        c.fillText('INVULNERABLE (TEST MODE)', 12, 30);
+        c.fillText('INVULNERABLE (TEST MODE)', 12, 48);
         c.font = 'bold 18px "Courier New", monospace';
         c.textAlign = 'right';
         c.fillStyle = t.text;

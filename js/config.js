@@ -74,6 +74,8 @@ window.NS = window.NS || {};
     alienVisibility: 'normal',
     zigzagBombs: false,
     ufoBombs: true,
+    combo: true,
+    mutations: false,
     // Abilities
     freezeAbility: true,
     freezeDuration: 3,
@@ -81,6 +83,7 @@ window.NS = window.NS || {};
     smartBombs: 2,
     alwaysRapid: false,
     alwaysPierce: false,
+    drone: false,
     // Audio
     sound: true,
     music: true,
@@ -104,6 +107,9 @@ window.NS = window.NS || {};
     hard:   { label: 'Hard',   stepInterval: 0.58, fireRate: 1.50, maxEnemyBullets: 5, enemyBulletSpeed: 290, scoreMult: 1.5 },
     insane: { label: 'Insane', stepInterval: 0.45, fireRate: 2.30, maxEnemyBullets: 8, enemyBulletSpeed: 350, scoreMult: 2 }
   };
+
+  NS.DRONE_COLOR = '#9fe8ff';
+  NS.COMBO_COLORS = [null, '#d8ffe0', '#7af0ff', '#ffd23d', '#ff8a3d', '#ff4d6d'];
 
   NS.POWERUP_RATES = { rare: 0.03, normal: 0.07, frequent: 0.14 };
 
@@ -162,6 +168,8 @@ window.NS = window.NS || {};
     { key: 'alienVisibility', label: 'Alien visibility', type: 'select', options: [['normal', 'Visible'], ['flicker', 'Flickering (glimpse each step)'], ['invisible', 'Invisible (flash when hit)']] },
     { key: 'zigzagBombs', label: 'Zigzag alien bombs', type: 'toggle' },
     { key: 'ufoBombs', label: 'Mothership drops area bombs', type: 'toggle' },
+    { key: 'combo', label: 'Combo multiplier (chain hits, up to x5)', type: 'toggle' },
+    { key: 'mutations', label: 'Alien mutations (armor up or split)', type: 'toggle' },
     { section: 'Defender abilities' },
     { key: 'freezeAbility', label: 'Stasis freeze (stops aliens)', type: 'toggle' },
     { key: 'freezeDuration', label: 'Freeze length', type: 'range', min: 1, max: 8, step: 1, fmt: v => v + 's' },
@@ -169,6 +177,7 @@ window.NS = window.NS || {};
     { key: 'smartBombs', label: 'Smart bombs per game', type: 'range', min: 0, max: 9, step: 1, fmt: v => (v === 0 ? 'Off' : String(v)) },
     { key: 'alwaysRapid', label: 'Permanent rapid fire', type: 'toggle' },
     { key: 'alwaysPierce', label: 'Permanent piercing laser', type: 'toggle' },
+    { key: 'drone', label: 'Wingman drone (fires on its own)', type: 'toggle' },
     { section: 'Audio' },
     { key: 'sound', label: 'Sound effects', type: 'toggle' },
     { key: 'music', label: 'March beat', type: 'toggle' },

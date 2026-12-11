@@ -51,12 +51,15 @@ All options are saved in your browser.
 - Boss waves (the Hive Queen shows up every 5th wave)
 - Alien visibility: visible, flickering (glimpsed on each march step) or invisible (the armada flashes into view only when you hit one)
 - Zigzag alien bombs
+- Combo multiplier (on by default): each hit in a row builds a chain, and every 5 hits raises the score multiplier, up to x5. A volley that hits nothing, or losing a ship, resets it
+- Alien mutations: every few seconds a surviving alien grows armor (one extra hit per layer, up to 3) or splits into a twin in an empty neighbouring spot
 - Mothership area bombs: the Overseer drops slow bombs that blast shields and defenders in a wide radius when they land (shoot them to detonate early)
 
 **Defender abilities**
 - Stasis freeze: on or off, freeze length (1 to 8 s) and recharge time (5 to 60 s)
 - Smart bombs per game (0 to 9)
 - Permanent rapid fire and permanent piercing laser
+- Wingman drone: a small drone hovers above your cannon, lines up under the nearest alien and fires on its own
 
 **Audio**: sound effects, march beat, volume (all sounds are synthesized live with the Web Audio API)
 

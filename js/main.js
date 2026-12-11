@@ -360,6 +360,9 @@
       'Triple turret: switch the Defender cannon in Options to fire three parallel shots.',
       'Moving shields: make the bunkers slide side to side in Options.',
       'Co-op: turn on two-player mode in Options. Player 2 uses ' + k('left2') + ' ' + k('right2') + ' and ' + k('fire2') + ', or a second gamepad. You share the ship reserve.',
+      'Combo multiplier: every hit in a row builds your chain. Each 5 hits raises the multiplier (up to x5). A volley that hits nothing, or losing a ship, resets it.',
+      'Alien mutations: every few seconds a surviving alien grows armor (brackets around it, one extra hit per layer) or splits into a twin in an empty spot next to it.',
+      'Wingman drone: a little drone hovers above your cannon, lines up under the nearest alien and fires on its own.',
       'Mothership bombs: the Overseer sometimes drops slow, blinking bombs that blast a wide area when they land. Shoot one to set it off early.',
       'Campaign mode ends in victory after wave 10. Endless mode keeps going as long as you survive.'
     ];
@@ -384,6 +387,7 @@
       ['Aliens destroyed', result.kills],
       ['Bosses defeated', result.bosses],
       ['Accuracy', result.accuracy + '%'],
+      ['Best combo chain', result.bestCombo || 0],
       ['Mode', modeLabel(result)]
     ];
     if (result.testMode) rows.push(['Test mode', 'score not saved']);
