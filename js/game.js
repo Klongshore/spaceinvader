@@ -464,7 +464,7 @@
       } else {
         shooter = list[Math.floor(Math.random() * list.length)];
       }
-      this.spawnEnemyBullet(shooter.x + shooter.w / 2, shooter.y + shooter.h, 0, Math.random() < 0.5 ? 'zig' : 'bolt');
+      this.spawnEnemyBullet(shooter.x + shooter.w / 2, shooter.y + shooter.h, 0, Math.random() < 0.5 ? 'dart' : 'bolt');
     }
 
     spawnEnemyBullet(x, y, vx, kind) {
@@ -1178,6 +1178,11 @@
       }
       c.fillStyle = t.eBullet;
       c.strokeStyle = t.eBullet;
+      if (e.kind === 'dart') {
+        c.fillRect(e.x + 1, e.y, 2, e.h);
+        c.fillRect(e.x, e.y + e.h - 4, 4, 4);
+        return;
+      }
       if (e.kind === 'zig') {
         const ph = Math.floor(e.t * 15) % 2 ? 1 : -1;
         c.lineWidth = 2;

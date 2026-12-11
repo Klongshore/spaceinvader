@@ -220,6 +220,8 @@ window.NS = window.NS || {};
       const item = NS.OPTION_SCHEMA.find(o => o.key === key);
       if (validValue(out[key], item, saved[key])) out[key] = saved[key];
     }
+    // Rev 2: zigzag bombs are off by default, including for saved settings.
+    if (!(saved.rev >= 2)) out.zigzagBombs = false;
     if (saved.keys && typeof saved.keys === 'object') {
       for (const a of NS.ACTIONS) {
         const k = saved.keys[a.id];
@@ -231,7 +233,11 @@ window.NS = window.NS || {};
     return out;
   };
 
+  // Bump when a default changes and existing players should pick it up.
+  NS.SETTINGS_REV = 2;
+
   NS.saveSettings = function (settings) {
+    settings.rev = NS.SETTINGS_REV;
     storageSet(NS.STORAGE_KEYS.settings, JSON.stringify(settings));
   };
 
