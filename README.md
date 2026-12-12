@@ -42,7 +42,7 @@ All options are saved in your browser.
 - Difficulty: Easy, Normal, Hard, Insane (scores are multiplied x0.5 to x2)
 - Starting lives (1 to 9), game speed (0.5x to 2x), starting wave (1 to 10)
 - Alien rows (3 to 7) and aliens per row (5 to 13)
-- Shield bunkers (0 to 6), rebuild shields each wave, moving shields (stationary, slow or fast)
+- Shield bunkers (0 to 6), rebuild shields each wave, moving shields (stationary, slow or fast) that slide all the same way or with neighbours going opposite ways
 - Defender cannon: single turret or triple turret
 - Shots on screen (1 to 5) and hold-to-auto-fire
 - Bonus life threshold (never, 1,000, 1,500, 3,000 or 5,000 points)

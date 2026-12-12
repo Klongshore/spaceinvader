@@ -192,7 +192,7 @@
         this.shields.push({
           x: baseX, baseX, y: SHIELD_Y, w, h, cells,
           amp: Math.max(0, Math.min(gap / 2 - 6, 70)),
-          phase: (i % 2) * Math.PI, dirty: true, canvas: null
+          phase: this.rules.shieldDirection === 'opposite' ? (i % 2) * Math.PI : 0, dirty: true, canvas: null
         });
       }
     }
