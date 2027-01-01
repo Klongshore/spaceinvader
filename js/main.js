@@ -209,13 +209,14 @@
     updateOptionAvailability();
   }
 
-  // Grey out options that do nothing while the toggle they depend on is off.
+  // Grey out options that do nothing while the option they depend on is off.
   function updateOptionAvailability() {
     for (const item of NS.OPTION_SCHEMA) {
       if (!item.needs) continue;
       const control = $('opt-' + item.key);
       if (!control) continue;
-      const off = !settings[item.needs];
+      const parent = settings[item.needs];
+      const off = !parent || parent === 'off';
       control.disabled = off;
       control.parentNode.classList.toggle('inactive', off);
       control.parentNode.previousElementSibling.classList.toggle('inactive', off);

@@ -187,7 +187,7 @@ input[type="range"] { accent-color: var(--accent); width: 9em; }
 .switch:hover, .switch:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
 .opt-grid .inactive { opacity: 0.35; filter: grayscale(1); }
-.opt-grid .inactive, .opt-grid .inactive input { cursor: not-allowed; }
+.opt-grid .inactive, .opt-grid .inactive input, .opt-grid .inactive select { cursor: not-allowed; }
 
 /* Controls */
 .controls-grid {
